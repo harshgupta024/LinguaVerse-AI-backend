@@ -32,9 +32,16 @@ app.add_middleware(
 SCHEMES_PATH = Path(__file__).parent / "data" / "schemes.json"
 
 def load_schemes():
-    if SCHEMES_PATH.exists():
-        with open(SCHEMES_PATH) as f:
+    try:
+        # Try local path first
+        with open("data/schemes.json", "r", encoding="utf-8") as f:
             return json.load(f)
+    except FileNotFoundError:
+        print(f"Warning: schemes.json not found at data/schemes.json. Returning empty list.")
+    except json.JSONDecodeError:
+        print(f"Warning: Could not decode JSON from data/schemes.json. Returning empty list.")
+    except Exception as e:
+        print(f"An unexpected error occurred while loading schemes: {e}")
     return []
 
 # ── Models ────────────────────────────────────────────────────────────────────
@@ -82,7 +89,7 @@ def match_scheme(scheme: dict, profile: UserProfile) -> dict:
         total += 1
         income = profile.income or float("inf")
         if income <= el["maxIncome"]:
-            met.append(f"Income ₹{income:,.0f} qualifies ✓")
+            met.append(f"Income ₹{income:,.0f} qualifies")
         else:
             missing.append(f"Income must be ≤ ₹{el['maxIncome']:,.0f}")
 
@@ -90,7 +97,7 @@ def match_scheme(scheme: dict, profile: UserProfile) -> dict:
         total += 1
         occ = (profile.occupation or "").lower()
         if any(o.lower() in occ or occ in o.lower() for o in el["occupation"]):
-            met.append(f"Occupation '{profile.occupation}' qualifies ✓")
+            met.append(f"Occupation '{profile.occupation}' qualifies")
         else:
             missing.append(f"Must be: {', '.join(el['occupation'])}")
 
@@ -98,7 +105,7 @@ def match_scheme(scheme: dict, profile: UserProfile) -> dict:
         total += 1
         cat = (profile.category or "").upper()
         if any(c.upper() == cat or c.lower() == "general" for c in el["category"]):
-            met.append(f"Category '{profile.category}' eligible ✓")
+            met.append(f"Category '{profile.category}' eligible")
         else:
             missing.append(f"Must belong to: {', '.join(el['category'])}")
 
@@ -117,7 +124,7 @@ def match_scheme(scheme: dict, profile: UserProfile) -> dict:
             missing.append(f"Must {'be' if el['studentStatus'] else 'not be'} a student")
 
     if total == 0:
-        return {"category": "eligible", "score": 100, "met": ["Open to all citizens ✓"], "missing": []}
+        return {"category": "eligible", "score": 100, "met": ["Open to all citizens"], "missing": []}
 
     score = round((len(met) / total) * 100)
     category = "eligible" if score == 100 else "almost" if score >= 60 else "not_eligible"
@@ -129,7 +136,7 @@ def match_scheme(scheme: dict, profile: UserProfile) -> dict:
 
 @app.get("/", tags=["Root"])
 def root():
-    return {"message": "LinguaVerse AI Backend is running 🇮🇳", "version": "1.0.0"}
+    return {"message": "LinguaVerse AI Backend is running", "version": "1.0.0"}
 
 
 @app.get("/schemes", tags=["Schemes"])
